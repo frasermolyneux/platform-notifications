@@ -29,6 +29,10 @@
 		<PackageReference Include="RestSharp" Version="114.1.0" />
 	</ItemGroup>
 
+	<ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+		<PackageReference Include="System.Text.Json" Version="10.0.16" />
+	</ItemGroup>
+
 	<ItemGroup>
 	  <ProjectReference Include="..\MX.Platform.Notifications.Abstractions.V1\MX.Platform.Notifications.Abstractions.V1.csproj" />
 	</ItemGroup>
