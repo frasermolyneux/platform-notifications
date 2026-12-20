@@ -2,8 +2,8 @@
 
 - This repository is the source of truth for the notification abstractions, typed API client,
   consumer testing package, email-processing Function App, and their Terraform.
-- Use the SDK pinned in `global.json`; the Function App targets .NET 10 and the published libraries
-  target .NET 9 and .NET 10.
+- Use the SDK pinned in `global.json`; the Function App targets .NET 11 and the published libraries
+  target .NET 10 and .NET 11.
 - Keep the abstractions, client, testing, and Function App separation. Treat published DTOs,
   interfaces, package IDs, DI APIs, and serialized queue messages as consumer contracts.
 - APIM validates domain-specific Entra ID app roles and queues email requests directly to
