@@ -45,10 +45,10 @@ Both control calls pass only `CLOUDFLARE_API_KEY` by name. The Terraform jobs se
 the Development or Production environment; the read-only verifier receives neither
 the secret nor cloud access.
 
-A newer source push supersedes only the previous source build. Terraform jobs queue in the
-shared Development or Production group and are never cancelled by a newer PR run. Builds
-in the feature, deployment and control workflows use other check names, so they cannot
-stand in for the required check.
+In PR Verify, a newer source push supersedes only the previous source build. Plans,
+applies, deployments and teardown jobs use `queue: max` in the shared Development or
+Production group so new work does not replace a pending job. Feature, deployment and
+control builds use other check names and cannot stand in for the required check.
 
 Development is temporary. [Destroy Development](.github/workflows/destroy-development.yml)
 is scheduled daily at 23:25 UTC. After successful teardown a Dev plan can show resources
