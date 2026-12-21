@@ -21,7 +21,7 @@ jobs:
       actions: read
     runs-on: ubuntu-latest
     steps:
-      - uses: frasermolyneux/actions/verify-pr-validation@RELEASE_PIN_PENDING # verify-pr-validation release pending
+      - uses: frasermolyneux/actions/verify-pr-validation@27c65180a89e03e6b5a763e7857feb56de1faa83 # verify-pr-validation/v1.0.0
         with:
           required-job: build-and-test
           pull-request-number: ${{ github.event.pull_request.number }}
