@@ -7,6 +7,8 @@ permissions: {}
 
 jobs:
   build-and-test:
+    # Distinct from PR Verify's required build-and-test check on the same head commit.
+    name: Dev deployment build
     permissions:
       contents: read
       id-token: write

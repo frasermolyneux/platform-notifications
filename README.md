@@ -7,6 +7,7 @@
 [![Deploy Prd](https://github.com/frasermolyneux/platform-notifications/actions/workflows/deploy-prd.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/deploy-prd.yml)
 [![Destroy Development](https://github.com/frasermolyneux/platform-notifications/actions/workflows/destroy-development.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/destroy-development.yml)
 [![Destroy Environment](https://github.com/frasermolyneux/platform-notifications/actions/workflows/destroy-environment.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/destroy-environment.yml)
+[![PR Controls](https://github.com/frasermolyneux/platform-notifications/actions/workflows/pr-controls.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/pr-controls.yml)
 [![PR Verify](https://github.com/frasermolyneux/platform-notifications/actions/workflows/pr-verify.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/pr-verify.yml)
 [![Release - Publish NuGet](https://github.com/frasermolyneux/platform-notifications/actions/workflows/release-publish-nuget.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/release-publish-nuget.yml)
 [![Release - Version and Tag](https://github.com/frasermolyneux/platform-notifications/actions/workflows/release-version-and-tag.yml/badge.svg)](https://github.com/frasermolyneux/platform-notifications/actions/workflows/release-version-and-tag.yml)
@@ -19,6 +20,36 @@
 ## Overview
 
 Platform Notifications is a .NET 11 Function App with net10.0/net11.0 reusable public libraries backed by Azure Communication Services that provides domain-granular sending across six custom domains (xtremeidiots.com, molyneux.io, molyneux.me, molyneux.dev, geo-location.net, craftpledge.org). The API is fronted by an APIM Consumption instance with Entra ID app role authorization, and messages flow through a Service Bus queue for resilient delivery with Polly retries and dead-letter handling. Infrastructure is managed by Terraform and deployed via GitHub Actions workflows above.
+
+## PR verification
+
+[PR Verify](.github/workflows/pr-verify.yml) validates source events and alone reports the
+required `build-and-test` check. [PR Controls](.github/workflows/pr-controls.yml) handles a
+label addition by calling PR Verify for that one operation, even if the other label is
+already present. Both skip drafts.
+
+| Event | Workflow | Validation | Development | Production |
+| --- | --- | --- | --- | --- |
+| `opened`, `synchronize`, `reopened`, `ready_for_review` | PR Verify | Required `build-and-test` and test summary | Plan by default; `deploy-dev` selects apply and Function deployment instead (not for Dependabot) | Plan if `run-prd-plan` is present |
+| Add `deploy-dev` (not Dependabot) | PR Controls | Separate build for the same run's artifact; no test summary | Plan, apply and deploy the Function | None |
+| Add `run-prd-plan` | PR Controls | Verify the latest source `build-and-test` for the exact head and merge commit, without rebuilding or reporting tests | None | Plan only if verified |
+| Add any other label | PR Controls (all jobs skipped) | None | None | None |
+| Remove any label | None | None | None | None |
+
+Wait for the source build to succeed before adding `run-prd-plan`. A missing, pending,
+failed, cancelled, skipped or stale build cannot authorize the plan. If the merge commit
+changed, obtain fresh source validation; a label run cannot satisfy the required check.
+No PR event applies Production changes.
+
+A newer source push supersedes only the previous source build. Terraform jobs queue in the
+shared Development or Production group and are never cancelled by a newer PR run. Builds
+in the feature, deployment and control workflows use other check names, so they cannot
+stand in for the required check.
+
+Development is temporary. [Destroy Development](.github/workflows/destroy-development.yml)
+is scheduled daily at 23:25 UTC. After successful teardown a Dev plan can show resources
+to recreate; check the last destroy and deployment runs before treating that as drift.
+Use `deploy-dev` only when a Dev deployment is intended, not to request a Production plan.
 
 ## Function host storage and deployment checks
 

@@ -55,6 +55,8 @@ jobs:
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
   build-and-test:
+    # Distinct from PR Verify's required build-and-test check on the same head commit.
+    name: Production deployment build
     needs:
       - detect-changes
       - terraform-state-check-dev
