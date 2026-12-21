@@ -17,7 +17,6 @@ jobs:
 
     concurrency:
       group: ${{ github.repository }}-dev
-      queue: max
 
     env:
       TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_KEY }}
