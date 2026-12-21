@@ -1,25 +1,46 @@
 name: PR Verify
+run-name: "PR Verify #${{ github.event.pull_request.number }} ${{ github.event.action }} ${{ github.sha }}"
 
-# Label-based workflow control:
-# - Default: Terraform plan against Development (skips drafts)
-# - 'deploy-dev': Terraform plan+apply and Function App deploy to Development
-# - 'run-prd-plan': Terraform plan against Production
+# Source events validate the PR merge commit and honour the deploy-dev and
+# run-prd-plan labels. PR Controls calls this workflow for one label addition;
+# see README.md#pr-verification.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      control:
+        description: "Label control requested by PR Controls: deploy-dev or run-prd-plan."
+        type: string
+        required: true
+      verified-attempt:
+        description: PR Controls attempt that verified the Production plan request.
+        type: string
+    secrets:
+      CLOUDFLARE_API_KEY:
+        required: true
 
 permissions: {}
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build-and-test:
+    name: build-and-test
     permissions:
       contents: read
-    if: github.event.pull_request.draft == false
+    if: |
+      github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      ((startsWith(github.workflow_ref, format('{0}/.github/workflows/pr-verify.yml@', github.repository)) &&
+        contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action)) ||
+       (startsWith(github.workflow_ref, format('{0}/.github/workflows/pr-controls.yml@', github.repository)) &&
+        github.event.action == 'labeled' && inputs.control == 'deploy-dev' &&
+        github.event.label.name == 'deploy-dev' &&
+        contains(github.event.pull_request.labels.*.name, 'deploy-dev') &&
+        github.event.pull_request.user.login != 'dependabot[bot]'))
+    # Supersede only source builds, never a control build or a Terraform job.
+    concurrency:
+      group: pr-verify-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.run_id || 'source' }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - id: funcapp-ci
@@ -44,12 +65,14 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'deploy-dev') && contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action)
+    if: github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'deploy-dev')
     needs: build-and-test
     environment: Development
     runs-on: ubuntu-latest
+    # Queue PR operations without changing the non-PR workflows' single-pending policy.
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     env:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
@@ -70,12 +93,16 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.labels.*.name, 'deploy-dev') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
+    if: |
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      contains(github.event.pull_request.labels.*.name, 'deploy-dev') &&
+      (github.event.action != 'labeled' || inputs.control == 'deploy-dev')
     needs: build-and-test
     environment: Development
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     env:
       TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_KEY }}
     steps:
@@ -110,12 +137,12 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.labels.*.name, 'deploy-dev') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
     environment: Development
     needs: [build-and-test, terraform-plan-and-apply-dev]
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
@@ -149,19 +176,48 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'run-prd-plan') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'run-prd-plan'))
+    # Plan after this run's source build, or when PR Controls has verified
+    # that build for the exact merge commit.
+    if: |
+      !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      contains(github.event.pull_request.labels.*.name, 'run-prd-plan') &&
+      ((github.event.action != 'labeled' && needs.build-and-test.result == 'success') ||
+       (startsWith(github.workflow_ref, format('{0}/.github/workflows/pr-controls.yml@', github.repository)) &&
+        github.event.action == 'labeled' && inputs.control == 'run-prd-plan' &&
+        github.event.label.name == 'run-prd-plan' && needs.build-and-test.result == 'skipped'))
     needs: build-and-test
     environment: Production
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-prd
+      queue: max
     env:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_KEY }}
     steps:
+      # Partial reruns retain outputs from jobs that did not run again.
+      - name: Reject a label retry without current verification
+        if: github.event.action == 'labeled' && (!inputs.verified-attempt || inputs.verified-attempt != github.run_attempt)
+        run: |
+          echo "::error::Re-run all PR Controls jobs to verify source validation again before planning."
+          exit 1
+      - name: Confirm the PR still requests a Production plan for this merge
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $pr = gh api "repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER" | ConvertFrom-Json -ErrorAction Stop
+          if ($LASTEXITCODE -ne 0 -or $pr.state -ne 'open' -or $pr.draft -isnot [bool] -or $pr.draft -or
+              $pr.head.sha -ne $env:HEAD_SHA -or $pr.merge_commit_sha -ne $env:GITHUB_SHA -or
+              'run-prd-plan' -notin $pr.labels.name) {
+            throw 'Cannot confirm a current run-prd-plan request for this PR merge. Check the PR and request again.'
+          }
       - uses: frasermolyneux/actions/terraform-plan@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # terraform-plan/v6.0.0
+        env:
+          TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_KEY }}
         with:
           terraform-folder: "terraform"
           terraform-var-file: "tfvars/prd.tfvars"
@@ -172,7 +228,10 @@ jobs:
 
   test-results:
     name: Test results summary
-    if: always() && github.event.pull_request.draft == false
+    if: |
+      always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) &&
+      startsWith(github.workflow_ref, format('{0}/.github/workflows/pr-verify.yml@', github.repository))
     needs: [build-and-test]
     permissions:
       pull-requests: write

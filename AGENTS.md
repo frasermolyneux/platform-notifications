@@ -1,5 +1,7 @@
 # platform-notifications agent brief
 
+Follow the shared [delivery workflow](https://github.com/frasermolyneux/.github/blob/main/docs/delivery-workflow.md).
+
 ## Purpose and ownership
 
 This repository owns the notification API contract, typed client packages, asynchronous email
@@ -53,6 +55,15 @@ Backend initialization and planning require the appropriate Azure/OIDC context. 
   `platform-connectivity` remote state. Do not move resources between states casually.
 - Deployments and NuGet releases are performed by GitHub Actions; do not deploy from routine
   development commands.
+- Follow the [PR verification matrix](README.md#pr-verification). Only PR Verify source
+  events report `build-and-test`; other workflows must use different check names. PR Controls
+  handles label additions: `run-prd-plan` runs a read-only verifier for that exact merge
+  commit before a plan, with no new build, test summary or Dev operation. For plan retries,
+  rerun all PR Controls jobs. Recheck the live PR, label, head and merge after acquiring
+  the Production slot, before Terraform. Queue PR jobs in the existing environment
+  groups without cancelling active Terraform work or changing
+  non-PR queue policies. Check scheduled Dev teardown before diagnosing an absent
+  environment as drift.
 
 ## Authoritative repository docs
 
