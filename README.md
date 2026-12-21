@@ -31,7 +31,7 @@ already present. Both skip drafts.
 | Event | Workflow | Validation | Development | Production |
 | --- | --- | --- | --- | --- |
 | `opened`, `synchronize`, `reopened`, `ready_for_review` | PR Verify | Required `build-and-test` and test summary | Plan by default; `deploy-dev` selects apply and Function deployment instead (not for Dependabot) | Plan if `run-prd-plan` is present |
-| Add `deploy-dev` (not Dependabot) | PR Controls | Build and test for the same run's artifact, without structured test reporting or a PR summary | Plan, apply and deploy the Function | None |
+| Add `deploy-dev` (not Dependabot) | PR Controls | Run the standard build and tests to produce a same-run artifact; no duplicate PR test summary | Plan, apply and deploy the Function | None |
 | Add `run-prd-plan` | PR Controls | Verify the latest source `build-and-test` for the exact head and merge commit, without rebuilding or reporting tests | None | Plan only if verified |
 | Add any other label | PR Controls (all jobs skipped) | None | None | None |
 | Remove any label | None | None | None | None |
@@ -40,6 +40,10 @@ Wait for the source build to succeed before adding `run-prd-plan`. A missing, pe
 failed, cancelled, skipped or stale build cannot authorize the plan. If the merge commit
 changed, obtain fresh source validation; a label run cannot satisfy the required check.
 No PR event applies Production changes.
+
+Both control calls pass only `CLOUDFLARE_API_KEY` by name. The Terraform jobs select
+the Development or Production environment; the read-only verifier receives neither
+the secret nor cloud access.
 
 A newer source push supersedes only the previous source build. Terraform jobs queue in the
 shared Development or Production group and are never cancelled by a newer PR run. Builds

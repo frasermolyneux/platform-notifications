@@ -40,6 +40,8 @@ jobs:
     uses: ./.github/workflows/pr-verify.yml
     with:
       control: run-prd-plan
+    secrets:
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
 
   dev-deployment:
     name: Dev deployment
@@ -55,3 +57,5 @@ jobs:
     uses: ./.github/workflows/pr-verify.yml
     with:
       control: deploy-dev
+    secrets:
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
