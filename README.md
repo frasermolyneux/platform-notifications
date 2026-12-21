@@ -41,6 +41,13 @@ failed, cancelled, skipped or stale build cannot authorize the plan. If the merg
 changed, obtain fresh source validation; a label run cannot satisfy the required check.
 No PR event applies Production changes.
 
+When a Production plan reaches the front of the queue, it checks that the PR is still open,
+non-draft and labelled `run-prd-plan`, with the same head and tested merge. Removing
+the label starts no work but invalidates a waiting plan. If GitHub cannot confirm the
+request, the job stops before Terraform. To retry a label-requested plan, choose
+**Re-run all jobs** in PR Controls. Retrying only the plan would reuse verification
+from an earlier attempt and is rejected.
+
 Both control calls pass only `CLOUDFLARE_API_KEY` by name. The Terraform jobs select
 the Development or Production environment; the read-only verifier receives neither
 the secret nor cloud access.

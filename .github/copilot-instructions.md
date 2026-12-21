@@ -16,8 +16,9 @@
 - Build and test through `src/MX.Platform.Notifications.slnx`; use targeted tests where possible.
 - Follow the [PR verification matrix](../README.md#pr-verification). Label controls run in
   PR Controls and must not report `build-and-test` or cancel Terraform jobs. `run-prd-plan`
-  is plan-only after verification; `deploy-dev` provisions temporary Development and
-  deploys a same-run artifact.
+  is plan-only after same-attempt verification and a live PR check in the Production
+  slot. For plan retries, rerun all PR Controls jobs. `deploy-dev` provisions temporary
+  Development and deploys a same-run artifact.
 - Never commit credentials or generated `bin/`, `obj/`, `.terraform/`, or state files.
 
 ## Terraform toolchain
