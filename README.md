@@ -31,7 +31,7 @@ already present. Both skip drafts.
 | Event | Workflow | Validation | Development | Production |
 | --- | --- | --- | --- | --- |
 | `opened`, `synchronize`, `reopened`, `ready_for_review` | PR Verify | Required `build-and-test` and test summary | Plan by default; `deploy-dev` selects apply and Function deployment instead (not for Dependabot) | Plan if `run-prd-plan` is present |
-| Add `deploy-dev` (not Dependabot) | PR Controls | Separate build for the same run's artifact; no test summary | Plan, apply and deploy the Function | None |
+| Add `deploy-dev` (not Dependabot) | PR Controls | Build and test for the same run's artifact, without structured test reporting or a PR summary | Plan, apply and deploy the Function | None |
 | Add `run-prd-plan` | PR Controls | Verify the latest source `build-and-test` for the exact head and merge commit, without rebuilding or reporting tests | None | Plan only if verified |
 | Add any other label | PR Controls (all jobs skipped) | None | None | None |
 | Remove any label | None | None | None | None |
